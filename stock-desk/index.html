@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Warehouse Inventory System - Aravind Ashok</title>
+<style>
+:root{--ink:#1c2321;--soft:#5b6662;--line:#d5dcd8;--bg:#f3f5f2;--card:#fff;--go:#17603f;--low:#a63a12;--lowbg:#fdeee6;--okbg:#e6f2ea}
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:28px 18px 48px}
+h1{font-size:1.75rem;line-height:1.2;margin:0 0 6px;letter-spacing:-.01em}h2{font-size:1.08rem;margin:0 0 12px}
+p{margin:0}a{color:var(--go)}.lead{max-width:64ch;color:var(--soft)}
+.note{background:#fff8dc;border:1px solid #e6d899;border-radius:6px;padding:9px 12px;margin:16px 0;font-size:.93rem}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 16px}
+.kpi div{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px 14px}
+.kpi b{display:block;font-size:1.55rem;line-height:1.2;font-variant-numeric:tabular-nums}.kpi span{color:var(--soft);font-size:.9rem}
+.grid{display:grid;grid-template-columns:330px 1fr;gap:16px;align-items:start}
+section{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px;min-width:0}
+fieldset{border:0;padding:0;margin:0 0 12px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}legend{padding:0;margin-bottom:4px;font-weight:600;font-size:.93rem}
+fieldset label{position:relative;text-align:center;border:1px solid var(--line);border-radius:6px;padding:9px 2px;cursor:pointer;font-size:.95rem}
+fieldset input{position:absolute;opacity:0;inset:0;cursor:pointer}fieldset label:has(:checked){background:var(--go);border-color:var(--go);color:#fff;font-weight:600}
+fieldset label:has(:focus-visible){outline:3px solid #8cc5a7;outline-offset:1px}
+.f{display:block;margin-bottom:12px;font-weight:600;font-size:.93rem}.f select,.f input{display:block;width:100%;margin-top:4px;font:inherit;font-weight:400;padding:9px 10px;border:1px solid #aeb9b3;border-radius:6px;background:#fff;color:var(--ink)}
+button{font:inherit;font-weight:600;border-radius:6px;padding:10px 14px;cursor:pointer;border:1px solid var(--go);background:var(--go);color:#fff}
+button.s{background:#fff;color:var(--go)}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #8cc5a7;outline-offset:1px}
+#msg{margin-top:12px;border-radius:6px;padding:10px 12px;font-size:.95rem;background:var(--bg)}#msg.ok{background:var(--okbg)}#msg.no{background:var(--lowbg);color:var(--low)}
+.t{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.95rem}th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-size:.87rem;color:var(--soft);font-weight:600}.n{text-align:right;font-variant-numeric:tabular-nums}td small{display:block;color:var(--soft)}
+.low{color:var(--low);font-weight:700;background:var(--lowbg)}.stack{display:grid;gap:16px;min-width:0}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.bar h2{margin:0}.bar select{font:inherit;padding:6px 8px;border:1px solid #aeb9b3;border-radius:6px;background:#fff}
+ul{margin:0;padding-left:20px}li{margin:5px 0}footer{margin-top:20px;color:var(--soft);font-size:.93rem}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}.kpi{grid-template-columns:repeat(2,1fr)}h1{font-size:1.45rem}section{padding:14px 12px}#stock th,#stock td{padding:8px 6px}#stock td:first-child{white-space:normal}}
+</style></head><body><main>
+<h1>Warehouse Inventory System</h1>
+<p class="lead">Record inbound stock, outbound stock and transfers across three warehouses. The system rejects any movement larger than the stock on hand and logs everything it accepts.</p>
+<p class="note">This demo runs in your browser with sample data and follows the same stock rules as the project. The full version (Python, FastAPI, MySQL) is on <a href="https://github.com/Aravindashok18/warehouse-inventory-api">GitHub</a>.</p>
+<div class="kpi" id="kpi"></div>
+<div class="grid">
+<section><h2>Record a movement</h2><form id="f" novalidate>
+<fieldset><legend>Type</legend>
+<label><input type="radio" name="type" value="IN" checked>Inbound</label><label><input type="radio" name="type" value="OUT">Outbound</label><label><input type="radio" name="type" value="TRANSFER">Transfer</label></fieldset>
+<label class="f">Product<select id="p"></select></label>
+<label class="f"><span id="wl">Warehouse</span><select id="w"></select></label>
+<label class="f" id="dw" hidden>To warehouse<select id="d"></select></label>
+<label class="f">Quantity<input id="q" inputmode="numeric" value="20" autocomplete="off"></label>
+<label class="f">Reference (optional)<input id="r" maxlength="64" placeholder="PO or order number" autocomplete="off"></label>
+<button type="submit">Record movement</button> <button type="button" class="s" id="reset">Reset data</button>
+<p id="msg" role="status">Try sending out more units than a warehouse holds.</p></form></section>
+<div class="stack">
+<section><h2>Stock on hand</h2><div class="t"><table id="stock"></table></div></section>
+<section><h2>Items to reorder</h2><div class="t"><table id="low"></table></div></section>
+<section><div class="bar"><h2>Movement log</h2><select id="flt" aria-label="Filter the log by type"><option value="">All types</option><option value="IN">Inbound</option><option value="OUT">Outbound</option><option value="TRANSFER">Transfer</option></select></div><div class="t"><table id="log"></table></div></section>
+</div></div>
+<footer>Project by Aravind Ashok. All products, quantities and references are made up.</footer>
+</main><script>
+const W=[[1,'MUM','Mumbai'],[2,'DEL','Delhi'],[3,'CHN','Chennai']];
+const P=[[1,'KET-15','Electric kettle 1.5 L'],[2,'PHN-CS','Phone case, black'],[3,'BOT-1L','Steel bottle 1 L'],[4,'LMP-DK','Desk lamp'],[5,'BAG-20','Backpack 20 L']];
+const NAME={IN:'Inbound',OUT:'Outbound',TRANSFER:'Transfer'},$=i=>document.getElementById(i);
+let L,M;
+function seed(){L={};M=[];const lv={1:[120,64,18],2:[340,210,95],3:[75,12,40],4:[30,26,9],5:[58,80,33]},ro={1:25,2:80,3:20,4:15,5:20};
+ for(const [p] of P)W.forEach(([w],i)=>L[p+'-'+w]={q:lv[p][i],r:ro[p]});}
+class Rejected extends Error{}
+const wn=w=>W.find(x=>x[0]===w)[2],pn=p=>P.find(x=>x[0]===p)[2];
+function move({type,p,w,d,q,ref}){
+ if(!Number.isInteger(q)||q<=0||q>1000000)throw new Rejected('Quantity must be a whole number from 1 to 1,000,000.');
+ if(type==='TRANSFER'&&w===d)throw new Rejected('Choose two different warehouses for a transfer.');
+ const s=L[p+'-'+w];
+ if(type!=='IN'&&s.q<q)throw new Rejected(`Rejected: ${wn(w)} has only ${s.q} of ${pn(p)}, so ${q} can’t leave. Nothing was changed.`);
+ if(type==='IN')s.q+=q;else s.q-=q;
+ if(type==='TRANSFER')L[p+'-'+d].q+=q;
+ M.unshift({id:M.length+1,type,p,q,src:type==='IN'?null:w,dst:type==='OUT'?null:type==='IN'?w:d,ref,at:new Date()});}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function draw(){
+ const lv=Object.values(L),low=[];for(const [w,,c] of W)for(const [p,k,n] of P){const s=L[p+'-'+w];if(s.q<=s.r)low.push([c,k,n,s.q,s.r,Math.max(s.r-s.q,0)]);}
+ $('kpi').innerHTML=[[lv.reduce((a,s)=>a+s.q,0).toLocaleString('en-IN'),'units on hand'],[P.length,'products'],[low.length,'items to reorder'],[M.length,'movements logged']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
+ $('stock').innerHTML='<tr><th>Product</th>'+W.map(w=>`<th class="n">${w[2]}</th>`).join('')+'<th class="n">Total</th></tr>'+P.map(([p,k,n])=>{let t=0;return `<tr><td>${n}<small>${k}</small></td>`+W.map(([w])=>{const s=L[p+'-'+w];t+=s.q;return `<td class="n${s.q<=s.r?' low':''}">${s.q}</td>`}).join('')+`<td class="n"><b>${t}</b></td></tr>`}).join('');
+ $('low').innerHTML=low.length?'<tr><th>Warehouse</th><th>Product</th><th class="n">On hand</th><th class="n">Reorder level</th><th class="n">Short by</th></tr>'+low.map(r=>`<tr><td>${r[0]}</td><td>${r[2]}<small>${r[1]}</small></td><td class="n">${r[3]}</td><td class="n">${r[4]}</td><td class="n low">${r[5]}</td></tr>`).join(''):'<tr><td>Every item is above its reorder level.</td></tr>';
+ const m=M.filter(x=>!$('flt').value||x.type===$('flt').value);
+ $('log').innerHTML=m.length?'<tr><th>No.</th><th>Type</th><th>Product</th><th class="n">Qty</th><th>From</th><th>To</th><th>Reference</th></tr>'+m.map(x=>`<tr><td>${x.id}</td><td>${NAME[x.type]}</td><td>${pn(x.p)}</td><td class="n">${x.q}</td><td>${x.src?wn(x.src):'Supplier'}</td><td>${x.dst?wn(x.dst):'Customer'}</td><td>${esc(x.ref||'None')}</td></tr>`).join(''):'<tr><td>No movements of this type yet.</td></tr>';}
+const type=()=>document.querySelector('[name=type]:checked').value;
+function sync(){const t=type();$('dw').hidden=t!=='TRANSFER';$('wl').textContent=t==='TRANSFER'?'From warehouse':'Warehouse';}
+function boot(){seed();[['IN',2,1,0,100,'PO-1041'],['OUT',1,2,0,14,'ORD-7730'],['TRANSFER',2,1,3,40,'TRF-018'],['OUT',5,1,0,6,'ORD-7742']].forEach(([type,p,w,d,q,ref])=>move({type,p,w,d,q,ref}));draw();}
+$('p').innerHTML=P.map(p=>`<option value="${p[0]}">${p[2]} (${p[1]})</option>`).join('');
+$('w').innerHTML=$('d').innerHTML=W.map(w=>`<option value="${w[0]}">${w[2]}</option>`).join('');$('d').value='2';
+document.querySelectorAll('[name=type]').forEach(e=>e.onchange=sync);$('flt').onchange=draw;
+$('reset').onclick=()=>{boot();$('msg').className='';$('msg').textContent='Sample data restored.';};
+$('f').onsubmit=e=>{e.preventDefault();const t=type(),p=+$('p').value,w=+$('w').value,d=+$('d').value,raw=$('q').value.trim(),q=/^\d+$/.test(raw)?+raw:NaN,m=$('msg');
+ try{move({type:t,p,w,d,q,ref:$('r').value.trim()});draw();m.className='ok';m.textContent=t==='TRANSFER'?`Moved ${q} of ${pn(p)} from ${wn(w)} to ${wn(d)}.`:`${NAME[t]} recorded: ${q} of ${pn(p)} at ${wn(w)}. Stock is now ${L[p+'-'+w].q}.`;$('r').value='';}
+ catch(x){if(!(x instanceof Rejected))throw x;m.className='no';m.textContent=x.message;}};
+boot();sync();
+</script></body></html>
